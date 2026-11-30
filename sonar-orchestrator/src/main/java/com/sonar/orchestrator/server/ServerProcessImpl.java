@@ -27,6 +27,7 @@ import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.annotation.Nullable;
 import org.apache.commons.exec.CommandLine;
 import org.apache.commons.exec.DefaultExecuteResultHandler;
@@ -53,8 +54,8 @@ public class ServerProcessImpl implements ServerProcess {
   private final Map<String, String> additionalEnv;
   private long startTimeoutMs;
   private long stopTimeoutMs;
-  private volatile Runnable beforeJvmShutdown = () -> {
-  };
+  private final AtomicReference<Runnable> beforeJvmShutdown = new AtomicReference<>(() -> {
+  });
 
   private DefaultExecuteResultHandler processResultHandler;
   private DefaultExecutor executor;
@@ -89,7 +90,7 @@ public class ServerProcessImpl implements ServerProcess {
    * It is not run by {@link #stop()}, whose caller can do it itself, and an exception it throws is logged only.
    */
   public void setBeforeJvmShutdown(Runnable action) {
-    this.beforeJvmShutdown = requireNonNull(action);
+    this.beforeJvmShutdown.set(requireNonNull(action));
   }
 
   void setStartupTimeout(long l) {
@@ -226,7 +227,7 @@ public class ServerProcessImpl implements ServerProcess {
     public void run() {
       try {
         if (isProcessAlive()) {
-          beforeJvmShutdown.run();
+          beforeJvmShutdown.get().run();
         }
       } catch (RuntimeException e) {
         LOGGER.warn("Failed to run the action before the shutdown of the server", e);
