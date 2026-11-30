@@ -53,6 +53,8 @@ public class ServerProcessImpl implements ServerProcess {
   private final Map<String, String> additionalEnv;
   private long startTimeoutMs;
   private long stopTimeoutMs;
+  private volatile Runnable beforeJvmShutdown = () -> {
+  };
 
   private DefaultExecuteResultHandler processResultHandler;
   private DefaultExecutor executor;
@@ -78,6 +80,16 @@ public class ServerProcessImpl implements ServerProcess {
     } else {
       this.startupLogWatcher = startupLogWatcher;
     }
+  }
+
+  /**
+   * Registers an action to run when the JVM exits while the server is still up, right before the server is stopped.
+   * Both must happen in the same shutdown hook, as the hooks of a JVM run concurrently and in no particular order:
+   * an action that needs the server (such as releasing a license) could otherwise find it already gone.
+   * It is not run by {@link #stop()}, whose caller can do it itself, and an exception it throws is logged only.
+   */
+  public void setBeforeJvmShutdown(Runnable action) {
+    this.beforeJvmShutdown = requireNonNull(action);
   }
 
   void setStartupTimeout(long l) {
@@ -181,6 +193,10 @@ public class ServerProcessImpl implements ServerProcess {
     }
   }
 
+  Thread shutdownHook() {
+    return shutdownHook;
+  }
+
   boolean isProcessAlive() {
     return processResultHandler != null && !processResultHandler.hasResult();
   }
@@ -208,7 +224,15 @@ public class ServerProcessImpl implements ServerProcess {
   private class StopShutdownHook implements Runnable {
     @Override
     public void run() {
-      stop();
+      try {
+        if (isProcessAlive()) {
+          beforeJvmShutdown.run();
+        }
+      } catch (RuntimeException e) {
+        LOGGER.warn("Failed to run the action before the shutdown of the server", e);
+      } finally {
+        stop();
+      }
     }
   }
 }

@@ -24,9 +24,11 @@ import com.sonar.orchestrator.container.Server;
 import com.sonar.orchestrator.util.Version;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.exec.CommandLine;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
@@ -77,6 +79,48 @@ public class ServerProcessImplTest {
 
     underTest.stop();
     verify(logWatcher).isStarted("stopped");
+  }
+
+  @Test
+  public void jvm_shutdown_runs_the_action_while_the_server_is_up_then_stops_it() throws Exception {
+    prepareValidCommand("com.sonar.orchestrator.echo.SonarQubeEmulator");
+    // the emulator exits as soon as the file of a previous stop is there
+    Files.deleteIfExists(new File("../echo/target/temp/sharedmemory").toPath());
+    AtomicBoolean serverUpDuringAction = new AtomicBoolean();
+    underTest.setBeforeJvmShutdown(() -> serverUpDuringAction.set(underTest.isProcessAlive()));
+    underTest.start();
+
+    underTest.shutdownHook().run();
+
+    assertThat(serverUpDuringAction).isTrue();
+    assertThat(underTest.isProcessAlive()).isFalse();
+  }
+
+  @Test
+  public void jvm_shutdown_stops_the_server_even_if_the_action_fails() throws Exception {
+    prepareValidCommand("com.sonar.orchestrator.echo.SonarQubeEmulator");
+    underTest.setBeforeJvmShutdown(() -> {
+      throw new IllegalStateException("boom");
+    });
+    underTest.start();
+
+    underTest.shutdownHook().run();
+
+    assertThat(underTest.isProcessAlive()).isFalse();
+  }
+
+  @Test
+  public void jvm_shutdown_does_not_run_the_action_if_the_server_is_already_stopped() throws Exception {
+    prepareValidCommand("com.sonar.orchestrator.echo.SonarQubeEmulator");
+    AtomicBoolean actionRun = new AtomicBoolean();
+    underTest.setBeforeJvmShutdown(() -> actionRun.set(true));
+    underTest.start();
+    Thread hook = underTest.shutdownHook();
+    underTest.stop();
+
+    hook.run();
+
+    assertThat(actionRun).isFalse();
   }
 
   @Test

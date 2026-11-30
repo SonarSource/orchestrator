@@ -77,7 +77,7 @@ public class Orchestrator {
   private ServerProcess process;
   private String adminToken;
   private Packaging packaging;
-  private boolean licenseSpringLicenseActivated;
+  private final AtomicBoolean licenseSpringLicenseActivated = new AtomicBoolean();
 
   /**
    * Constructor, but use rather OrchestratorBuilder
@@ -128,7 +128,11 @@ public class Orchestrator {
     install();
 
     FileSystem fs = config.fileSystem();
-    process = new ServerProcessImpl(new ServerCommandLineFactory(fs), server, startupLogWatcher, licenses.getLicenseSpringServerEnvironment());
+    ServerProcessImpl serverProcess = new ServerProcessImpl(new ServerCommandLineFactory(fs), server, startupLogWatcher,
+      licenses.getLicenseSpringServerEnvironment());
+    // when the JVM exits without stop() having been called, the activation must still be released, while the server is up
+    serverProcess.setBeforeJvmShutdown(this::releaseLicenseSpringActivation);
+    process = serverProcess;
     process.start();
 
     for (Location backup : distribution.getProfileBackups()) {
@@ -162,7 +166,7 @@ public class Orchestrator {
    */
   public void activateLicenseSpringLicense() {
     new LicenseSpringActivator(server).activate(licenses.getLicenseSpringKey());
-    licenseSpringLicenseActivated = true;
+    licenseSpringLicenseActivated.set(true);
   }
 
   /**
@@ -173,9 +177,8 @@ public class Orchestrator {
    * @since 3.15
    */
   public void clearLicense() {
-    if (licenseSpringLicenseActivated) {
+    if (licenseSpringLicenseActivated.getAndSet(false)) {
       new LicenseSpringActivator(server).deactivate();
-      licenseSpringLicenseActivated = false;
     } else {
       configureLicense(null);
     }
@@ -212,9 +215,8 @@ public class Orchestrator {
   }
 
   private void releaseLicenseSpringActivation() {
-    if (licenseSpringLicenseActivated) {
+    if (licenseSpringLicenseActivated.getAndSet(false)) {
       new LicenseSpringActivator(server).deactivateQuietly();
-      licenseSpringLicenseActivated = false;
     }
   }
 
