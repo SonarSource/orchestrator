@@ -52,6 +52,11 @@ public class OrchestratorRuleTest {
 
     reset(proxied);
 
+    proxy.activateLicenseSpringLicense();
+    verify(proxied).activateLicenseSpringLicense();
+
+    reset(proxied);
+
     proxy.clearLicense();
     verify(proxied).clearLicense();
 

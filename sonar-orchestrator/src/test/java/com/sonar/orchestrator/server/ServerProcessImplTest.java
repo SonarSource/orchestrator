@@ -24,6 +24,7 @@ import com.sonar.orchestrator.container.Server;
 import com.sonar.orchestrator.util.Version;
 import java.io.File;
 import java.io.IOException;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import org.apache.commons.exec.CommandLine;
 import org.junit.Rule;
@@ -55,6 +56,16 @@ public class ServerProcessImplTest {
   private Server server = mock(Server.class);
   private StartupLogWatcher logWatcher = mock(StartupLogWatcher.class);
   private ServerProcessImpl underTest = new ServerProcessImpl(commandLineFactory, server, logWatcher);
+
+  @Test
+  public void fresh_env_contains_additional_variables() {
+    Map<String, String> env = ServerProcessImpl.freshEnv(Map.of("SQ_LICENSESPRING_ENV", "staging", "GEM_HOME", "/gems"));
+
+    assertThat(env)
+      .containsEntry("SQ_LICENSESPRING_ENV", "staging")
+      .containsEntry("GEM_HOME", "/gems")
+      .doesNotContainKey("RAILS_ENV");
+  }
 
   @Test
   public void successfully_start_and_stop() throws Exception {

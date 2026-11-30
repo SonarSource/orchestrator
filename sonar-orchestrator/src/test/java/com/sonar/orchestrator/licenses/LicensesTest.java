@@ -30,6 +30,8 @@ import org.junit.Test;
 import org.junit.rules.ExpectedException;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.entry;
 
 public class LicensesTest {
 
@@ -76,6 +78,55 @@ public class LicensesTest {
     expectedException.expectMessage("Please provide your GitHub token with the property github.token or the env variable GITHUB_TOKEN");
 
     newLicenses(false).getLicense(Edition.DEVELOPER, Version.create("8.0.0.10000"));
+  }
+
+  @Test
+  public void get_licensespring_key_from_property() {
+    Licenses underTest = new Licenses(Configuration.builder()
+      .setProperty("orchestrator.licensespring.licenseKey", " AAAA-BBBB-CCCC-DDDD\n")
+      .setProperty("LICENSESPRING_LICENSE_KEY", "ignored")
+      .build());
+
+    assertThat(underTest.getLicenseSpringKey()).isEqualTo("AAAA-BBBB-CCCC-DDDD");
+  }
+
+  @Test
+  public void get_licensespring_key_from_env_variable() {
+    Licenses underTest = new Licenses(Configuration.builder()
+      .setProperty("LICENSESPRING_LICENSE_KEY", "AAAA-BBBB-CCCC-DDDD")
+      .build());
+
+    assertThat(underTest.getLicenseSpringKey()).isEqualTo("AAAA-BBBB-CCCC-DDDD");
+  }
+
+  @Test
+  public void fail_if_licensespring_key_is_not_defined() {
+    Licenses underTest = new Licenses(Configuration.builder().build());
+
+    assertThatThrownBy(underTest::getLicenseSpringKey)
+      .isInstanceOf(NullPointerException.class)
+      .hasMessage("Please provide the LicenseSpring license key with the property orchestrator.licensespring.licenseKey or the env variable LICENSESPRING_LICENSE_KEY");
+  }
+
+  @Test
+  public void licensespring_server_environment_is_read_from_properties_then_env_variables() {
+    Licenses underTest = new Licenses(Configuration.builder()
+      .setProperty("orchestrator.licensespring.environment", "staging")
+      .setProperty("SQ_LICENSESPRING_ENV", "ignored")
+      .setProperty("SQ_LICENSESPRING_API_KEY", "the_api_key")
+      .setProperty("orchestrator.licensespring.sharedKey", " ")
+      .build());
+
+    assertThat(underTest.getLicenseSpringServerEnvironment()).containsOnly(
+      entry("SQ_LICENSESPRING_ENV", "staging"),
+      entry("SQ_LICENSESPRING_API_KEY", "the_api_key"));
+  }
+
+  @Test
+  public void licensespring_server_environment_is_empty_if_not_configured() {
+    Licenses underTest = new Licenses(Configuration.builder().build());
+
+    assertThat(underTest.getLicenseSpringServerEnvironment()).isEmpty();
   }
 
   private Licenses newLicenses(boolean withGithubToken) {

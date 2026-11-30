@@ -41,6 +41,7 @@ public final class SonarDistribution {
   private final List<Location> profileBackups = new ArrayList<>();
   private final Properties serverProperties = new Properties();
   private boolean activateLicense;
+  private boolean activateLicenseSpringLicense;
   private boolean emptySonarProperties = false;
   private boolean keepBundledPlugins = false;
 
@@ -184,6 +185,21 @@ public final class SonarDistribution {
 
   public boolean isActivateLicense() {
     return activateLicense;
+  }
+
+  /**
+   * @since 6.4
+   */
+  public SonarDistribution activateLicenseSpringLicense() {
+    activateLicenseSpringLicense = true;
+    return this;
+  }
+
+  /**
+   * @since 6.4
+   */
+  public boolean isActivateLicenseSpringLicense() {
+    return activateLicenseSpringLicense;
   }
 
   public boolean isKeepBundledPlugins() {

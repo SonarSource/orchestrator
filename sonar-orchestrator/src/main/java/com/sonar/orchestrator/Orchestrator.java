@@ -33,6 +33,7 @@ import com.sonar.orchestrator.db.DefaultDatabase;
 import com.sonar.orchestrator.http.HttpCall;
 import com.sonar.orchestrator.http.HttpMethod;
 import com.sonar.orchestrator.http.HttpResponse;
+import com.sonar.orchestrator.licenses.LicenseSpringActivator;
 import com.sonar.orchestrator.licenses.Licenses;
 import com.sonar.orchestrator.locator.FileLocation;
 import com.sonar.orchestrator.locator.Location;
@@ -76,6 +77,7 @@ public class Orchestrator {
   private ServerProcess process;
   private String adminToken;
   private Packaging packaging;
+  private boolean licenseSpringLicenseActivated;
 
   /**
    * Constructor, but use rather OrchestratorBuilder
@@ -126,7 +128,7 @@ public class Orchestrator {
     install();
 
     FileSystem fs = config.fileSystem();
-    process = new ServerProcessImpl(new ServerCommandLineFactory(fs), server, startupLogWatcher);
+    process = new ServerProcessImpl(new ServerCommandLineFactory(fs), server, startupLogWatcher, licenses.getLicenseSpringServerEnvironment());
     process.start();
 
     for (Location backup : distribution.getProfileBackups()) {
@@ -135,6 +137,8 @@ public class Orchestrator {
 
     if (distribution.isActivateLicense()) {
       activateLicense();
+    } else if (distribution.isActivateLicenseSpringLicense()) {
+      activateLicenseSpringLicense();
     }
 
     buildRunner = new BuildRunner(config, locators);
@@ -151,13 +155,30 @@ public class Orchestrator {
   }
 
   /**
+   * Activates online the LicenseSpring license defined in configuration.
+   * See {@link OrchestratorBuilder#activateLicenseSpringLicense()}.
+   *
+   * @since 6.4
+   */
+  public void activateLicenseSpringLicense() {
+    new LicenseSpringActivator(server).activate(licenses.getLicenseSpringKey());
+    licenseSpringLicenseActivated = true;
+  }
+
+  /**
    * Removes the license that have been installed with
-   * {@link OrchestratorBuilder#activateLicense()}
+   * {@link OrchestratorBuilder#activateLicense()} or {@link OrchestratorBuilder#activateLicenseSpringLicense()}.
+   * The activation of a LicenseSpring license is released.
    *
    * @since 3.15
    */
   public void clearLicense() {
-    configureLicense(null);
+    if (licenseSpringLicenseActivated) {
+      new LicenseSpringActivator(server).deactivate();
+      licenseSpringLicenseActivated = false;
+    } else {
+      configureLicense(null);
+    }
   }
 
   private void configureLicense(@Nullable String license) {
@@ -181,11 +202,19 @@ public class Orchestrator {
       return;
     }
 
+    releaseLicenseSpringActivation();
     if (process != null) {
       process.stop();
     }
     if (database != null) {
       database.stop();
+    }
+  }
+
+  private void releaseLicenseSpringActivation() {
+    if (licenseSpringLicenseActivated) {
+      new LicenseSpringActivator(server).deactivateQuietly();
+      licenseSpringLicenseActivated = false;
     }
   }
 

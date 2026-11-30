@@ -20,5 +20,5 @@
 package com.sonar.orchestrator.http;
 
 public enum HttpMethod {
-  GET, POST, MULTIPART_POST
+  GET, POST, MULTIPART_POST, DELETE
 }

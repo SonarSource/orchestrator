@@ -97,8 +97,18 @@ public class OrchestratorRule extends SingleStartExternalResource {
   }
 
   /**
+   * Activates online the LicenseSpring license defined in configuration.
+   * See {@link OrchestratorRuleBuilder#activateLicenseSpringLicense()}.
+   *
+   * @since 6.4
+   */
+  public void activateLicenseSpringLicense() {
+    orchestrator.activateLicenseSpringLicense();
+  }
+
+  /**
    * Removes the license that have been installed with
-   * {@link OrchestratorRuleBuilder#activateLicense()}
+   * {@link OrchestratorRuleBuilder#activateLicense()} or {@link OrchestratorRuleBuilder#activateLicenseSpringLicense()}
    *
    * @since 3.15
    */
