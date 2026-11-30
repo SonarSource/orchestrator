@@ -175,6 +175,45 @@ class HttpCallTest {
   }
 
   @Test
+  void body_of_POST_request_should_be_sent_raw_with_parameters_in_url_query() throws Exception {
+    server.enqueue(new MockResponse.Builder().body(PONG).build());
+
+    HttpResponse response = newCall("api/v2/foo")
+      .setMethod(HttpMethod.POST)
+      .setParam("bar", "baz")
+      .setBody("{\"key\":\"value\"}", "application/json")
+      .execute();
+
+    verifySuccess(response, PONG);
+    RecordedRequest recordedRequest = server.takeRequest();
+    verifyRecorded(recordedRequest, "POST", "api/v2/foo?bar=baz");
+    assertThat(recordedRequest.getHeaders().get("Content-Type")).startsWith("application/json");
+    assertThat(recordedRequest.getBody().utf8()).isEqualTo("{\"key\":\"value\"}");
+  }
+
+  @Test
+  void setBody_throws_IAE_if_media_type_is_invalid() {
+    HttpCall call = newCall("api/v2/foo");
+
+    assertThatThrownBy(() -> call.setBody("{}", "not a media type"))
+      .isInstanceOf(IllegalArgumentException.class)
+      .hasMessage("Invalid media type: not a media type");
+  }
+
+  @Test
+  void parameters_of_DELETE_request_should_be_sent_in_url_query() throws Exception {
+    server.enqueue(new MockResponse.Builder().code(204).build());
+
+    HttpResponse response = newCall("api/v2/foo")
+      .setMethod(HttpMethod.DELETE)
+      .setParam("bar", "baz")
+      .execute();
+
+    assertThat(response.getCode()).isEqualTo(204);
+    verifyRecorded(server.takeRequest(), "DELETE", "api/v2/foo?bar=baz");
+  }
+
+  @Test
   void parameters_of_MULTIPART_POST_request_should_be_sent_as_multipart_in_body() throws Exception {
     server.enqueue(new MockResponse.Builder().body(PONG).build());
 

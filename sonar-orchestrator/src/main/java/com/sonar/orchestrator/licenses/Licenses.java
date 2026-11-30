@@ -25,6 +25,7 @@ import com.sonar.orchestrator.http.HttpClientFactory;
 import com.sonar.orchestrator.http.HttpResponse;
 import com.sonar.orchestrator.util.Version;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import okhttp3.HttpUrl;
 import org.apache.commons.lang3.StringUtils;
@@ -37,6 +38,17 @@ public class Licenses {
 
   private static final String TOKEN_PROPERTY = "github.token";
   private static final String TOKEN_ENV_VARIABLE = "GITHUB_TOKEN";
+  private static final String LICENSESPRING_KEY_PROPERTY = "orchestrator.licensespring.licenseKey";
+  private static final String LICENSESPRING_KEY_ENV_VARIABLE = "LICENSESPRING_LICENSE_KEY";
+
+  /**
+   * Orchestrator properties mapped to the environment variables read by SonarQube Server to select
+   * the LicenseSpring tenant, for example the staging one.
+   */
+  private static final Map<String, String> LICENSESPRING_SERVER_ENV_BY_PROPERTY = Map.of(
+    "orchestrator.licensespring.environment", "SQ_LICENSESPRING_ENV",
+    "orchestrator.licensespring.apiKey", "SQ_LICENSESPRING_API_KEY",
+    "orchestrator.licensespring.sharedKey", "SQ_LICENSESPRING_SHARED_KEY");
 
   private final Configuration configuration;
   private final String baseUrl;
@@ -64,6 +76,32 @@ public class Licenses {
       };
       return download(baseUrl + "master/edition_testing/" + filename);
     });
+  }
+
+  /**
+   * The LicenseSpring license key (format {@code XXXX-XXXX-XXXX-XXXX}) to be activated online by SonarQube Server.
+   */
+  public String getLicenseSpringKey() {
+    String key = configuration.getString(LICENSESPRING_KEY_PROPERTY, configuration.getString(LICENSESPRING_KEY_ENV_VARIABLE));
+    requireNonNull(key, () -> format("Please provide the LicenseSpring license key with the property %s or the env variable %s",
+      LICENSESPRING_KEY_PROPERTY, LICENSESPRING_KEY_ENV_VARIABLE));
+    return StringUtils.trim(key);
+  }
+
+  /**
+   * Environment variables to be passed to the SonarQube Server process so that it targets the configured LicenseSpring tenant.
+   * Each variable can be defined either with its orchestrator property or directly with its name.
+   * Undefined variables are not returned, so that SonarQube Server keeps its default tenant.
+   */
+  public Map<String, String> getLicenseSpringServerEnvironment() {
+    Map<String, String> env = new LinkedHashMap<>();
+    LICENSESPRING_SERVER_ENV_BY_PROPERTY.forEach((property, envVariable) -> {
+      String value = configuration.getString(property, configuration.getString(envVariable));
+      if (StringUtils.isNotBlank(value)) {
+        env.put(envVariable, value);
+      }
+    });
+    return env;
   }
 
   private String download(String url) {

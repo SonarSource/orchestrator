@@ -32,9 +32,11 @@ import javax.annotation.Nullable;
 import okhttp3.Credentials;
 import okhttp3.FormBody;
 import okhttp3.HttpUrl;
+import okhttp3.MediaType;
 import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
+import okhttp3.RequestBody;
 import okhttp3.Response;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -57,6 +59,7 @@ public class HttpCall {
   private final Map<String, String> headers = new LinkedHashMap<>();
   private HttpMethod method = HttpMethod.GET;
   private Long timeoutMs = null;
+  private RequestBody body = null;
 
   HttpCall(OkHttpClient okClient, HttpUrl baseUrl) {
     this.okClient = okClient;
@@ -159,6 +162,22 @@ public class HttpCall {
   }
 
   /**
+   * Sends {@code content} as the raw body of a {@link HttpMethod#POST} request, for example a JSON document.
+   * When a body is defined, parameters set with {@link #setParam(String, String)} are sent in the URL query
+   * instead of the request body.
+   *
+   * @param mediaType the content type of the body, for example {@code "application/json"}
+   * @throws IllegalArgumentException if {@code mediaType} is not a valid media type
+   */
+  public HttpCall setBody(String content, String mediaType) {
+    requireNonNull(content, "Body cannot be null");
+    MediaType parsedMediaType = MediaType.parse(mediaType);
+    checkArgument(parsedMediaType != null, "Invalid media type: %s", mediaType);
+    this.body = RequestBody.create(content, parsedMediaType);
+    return this;
+  }
+
+  /**
    * Override the default read/write timeouts.
    */
   public HttpCall setTimeoutMs(long timeoutMs) {
@@ -242,13 +261,13 @@ public class HttpCall {
 
   private Request buildOkHttpRequest() {
     Request.Builder okRequest = switch (method) {
-      case GET -> {
-        // parameters of GET request are sent in the URL
-        HttpUrl.Builder okUrl = baseUrl.newBuilder();
-        parameters.forEach(okUrl::setQueryParameter);
-        yield new Request.Builder().url(okUrl.build());
-      }
+      case GET -> new Request.Builder().url(urlWithQueryParameters());
+      case DELETE -> new Request.Builder().url(urlWithQueryParameters()).delete();
       case POST -> {
+        if (body != null) {
+          // parameters are sent in the URL, as the body is already defined
+          yield new Request.Builder().url(urlWithQueryParameters()).post(body);
+        }
         // parameters of POST request are sent in the body
         Request.Builder builder = new Request.Builder().url(baseUrl);
         FormBody.Builder schwarzy = new FormBody.Builder();
@@ -268,6 +287,12 @@ public class HttpCall {
     };
     headers.forEach(okRequest::header);
     return okRequest.build();
+  }
+
+  private HttpUrl urlWithQueryParameters() {
+    HttpUrl.Builder okUrl = baseUrl.newBuilder();
+    parameters.forEach(okUrl::setQueryParameter);
+    return okUrl.build();
   }
 
   private Response doExecute(Request okRequest) throws IOException {

@@ -50,6 +50,7 @@ public class ServerProcessImpl implements ServerProcess {
   private final ServerCommandLineFactory serverCommandLineFactory;
   private final Server server;
   private final StartupLogWatcher startupLogWatcher;
+  private final Map<String, String> additionalEnv;
   private long startTimeoutMs;
   private long stopTimeoutMs;
 
@@ -59,8 +60,17 @@ public class ServerProcessImpl implements ServerProcess {
 
   public ServerProcessImpl(ServerCommandLineFactory serverCommandLineFactory, Server server,
     @Nullable StartupLogWatcher startupLogWatcher) {
+    this(serverCommandLineFactory, server, startupLogWatcher, Map.of());
+  }
+
+  /**
+   * @param additionalEnv environment variables added to, or overriding, the ones inherited from the current process
+   */
+  public ServerProcessImpl(ServerCommandLineFactory serverCommandLineFactory, Server server,
+    @Nullable StartupLogWatcher startupLogWatcher, Map<String, String> additionalEnv) {
     this.serverCommandLineFactory = requireNonNull(serverCommandLineFactory);
     this.server = requireNonNull(server);
+    this.additionalEnv = Map.copyOf(additionalEnv);
     this.startTimeoutMs = START_TIMEOUT_MS;
     this.stopTimeoutMs = STOP_TIMEOUT_MS;
     if (startupLogWatcher == null) {
@@ -94,7 +104,7 @@ public class ServerProcessImpl implements ServerProcess {
     executor.setStreamHandler(new PumpStreamHandler(listener));
     processResultHandler = new DefaultExecuteResultHandler();
     try {
-      executor.execute(command, freshEnv(), processResultHandler);
+      executor.execute(command, freshEnv(additionalEnv), processResultHandler);
     } catch (IOException e) {
       throw fail("Can not execute command: " + command, e);
     }
@@ -186,11 +196,12 @@ public class ServerProcessImpl implements ServerProcess {
     shutdownHook = null;
   }
 
-  private static Map<String, String> freshEnv() {
+  static Map<String, String> freshEnv(Map<String, String> additionalEnv) {
     Map<String, String> env = new HashMap<>(System.getenv());
     env.remove("GEM_PATH");
     env.remove("GEM_HOME");
     env.remove("RAILS_ENV");
+    env.putAll(additionalEnv);
     return env;
   }
 

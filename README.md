@@ -75,6 +75,15 @@ class MyTests {
 }
 ```
 
+## Commercial Licenses
+
+`activateLicense()` installs a SonarSource development license fetched from GitHub (requires `github.token`).
+
+`activateLicenseSpringLicense()` activates online a LicenseSpring license, which is required by features such as
+Sonar Vortex, Remediation Agent or Hunter Agent (SonarQube Server 2025.4+). The server must reach the LicenseSpring API.
+The license is deleted when the orchestrator stops, so that its LicenseSpring activation is released. See the
+`orchestrator.licensespring.*` properties in [Configuration](#configuration).
+
 ## Version Aliases
 
 Aliases can be used to define the versions of SonarQube and plugins to be installed. Supported values are:
@@ -113,6 +122,18 @@ The test environment is configured in the file `~/.sonar/orchestrator/orchestrat
     # The token needs `SonarSource` as the Resource Owner and Read-only access for the SonarSource/licenses repository.
     # This property can be replaced by the environment variable GITHUB_TOKEN.
     #github.token=xxx
+
+    # LicenseSpring license key (XXXX-XXXX-XXXX-XXXX) activated by OrchestratorBuilder#activateLicenseSpringLicense().
+    # Required by features such as Sonar Vortex, Remediation Agent or Hunter Agent (SonarQube Server 2025.4+).
+    # This property can be replaced by the environment variable LICENSESPRING_LICENSE_KEY.
+    #orchestrator.licensespring.licenseKey=xxx
+
+    # LicenseSpring tenant used by SonarQube Server, passed to its process as environment variables.
+    # Leave undefined to use the production tenant. Each property can be replaced by the environment
+    # variable SQ_LICENSESPRING_ENV, SQ_LICENSESPRING_API_KEY or SQ_LICENSESPRING_SHARED_KEY.
+    #orchestrator.licensespring.environment=staging
+    #orchestrator.licensespring.apiKey=xxx
+    #orchestrator.licensespring.sharedKey=xxx
 
     # Port of SonarQube server. Default value is 0 (random).
     #orchestrator.container.port=10000

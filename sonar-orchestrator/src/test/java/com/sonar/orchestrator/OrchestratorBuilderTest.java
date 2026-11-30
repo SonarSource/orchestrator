@@ -364,6 +364,29 @@ public class OrchestratorBuilderTest {
   }
 
   @Test
+  public void build_whenBothLegacyAndLicenseSpringLicensesActivated_shouldFail() {
+    VanillaOrchestratorBuilder builder = new VanillaOrchestratorBuilder(Configuration.create())
+      .setSonarVersion("2026.1.0.10000")
+      .activateLicense()
+      .activateLicenseSpringLicense();
+
+    assertThatThrownBy(builder::build)
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("Methods activateLicense() and activateLicenseSpringLicense() can not be both called");
+  }
+
+  @Test
+  public void build_whenLicenseSpringLicenseActivated_shouldBeSetOnDistribution() {
+    Orchestrator orchestrator = new VanillaOrchestratorBuilder(Configuration.create())
+      .setSonarVersion("2026.1.0.10000")
+      .activateLicenseSpringLicense()
+      .build();
+
+    assertThat(orchestrator.getDistribution().isActivateLicenseSpringLicense()).isTrue();
+    assertThat(orchestrator.getDistribution().isActivateLicense()).isFalse();
+  }
+
+  @Test
   public void executeBuild_whenZipFileIsDirectory_shouldFail() throws IOException {
     File dir = temp.newFolder();
 

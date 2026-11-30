@@ -268,6 +268,26 @@ public abstract class OrchestratorBuilder<BUILDER extends OrchestratorBuilder<BU
   }
 
   /**
+   * Activates a LicenseSpring license at startup, which is required by features such as Sonar Vortex, Remediation Agent
+   * or Hunter Agent. Requires SonarQube Server 2025.4 or later, reaching the LicenseSpring API.
+   * <p>
+   * The license key is defined by the property {@code orchestrator.licensespring.licenseKey} or the env variable
+   * {@code LICENSESPRING_LICENSE_KEY}. The LicenseSpring tenant used by SonarQube Server can be selected with the properties
+   * {@code orchestrator.licensespring.environment}, {@code orchestrator.licensespring.apiKey} and
+   * {@code orchestrator.licensespring.sharedKey}, or with the env variables {@code SQ_LICENSESPRING_ENV},
+   * {@code SQ_LICENSESPRING_API_KEY} and {@code SQ_LICENSESPRING_SHARED_KEY}.
+   * <p>
+   * The license is deleted when the orchestrator is stopped, in order to release its LicenseSpring activation.
+   * Can be called only by SonarSource projects. Can not be combined with {@link #activateLicense()}.
+   *
+   * @since 6.4
+   */
+  public BUILDER activateLicenseSpringLicense() {
+    distribution.activateLicenseSpringLicense();
+    return (BUILDER) this;
+  }
+
+  /**
    * Keeps all bundled plugins
    */
   public BUILDER keepBundledPlugins() {
@@ -289,6 +309,8 @@ public abstract class OrchestratorBuilder<BUILDER extends OrchestratorBuilder<BU
   public ORCH build() {
     checkState(distribution.getZipLocation().isPresent() ^ distribution.getVersion().isPresent(),
       "One, and only one, of methods setSonarVersion(String) or setZipFile(File) must be called");
+    checkState(!(distribution.isActivateLicense() && distribution.isActivateLicenseSpringLicense()),
+      "Methods activateLicense() and activateLicenseSpringLicense() can not be both called");
     Configuration.Builder configBuilder = Configuration.builder();
     Configuration finalConfig = configBuilder
       .addConfiguration(config)
