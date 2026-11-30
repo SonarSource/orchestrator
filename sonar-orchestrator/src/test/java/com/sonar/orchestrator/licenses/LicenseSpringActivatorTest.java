@@ -74,8 +74,9 @@ public class LicenseSpringActivatorTest {
     sonarQube.getServer().enqueue(new MockResponse.Builder().code(502).body("LicenseSpring is not reachable").build());
 
     assertThatThrownBy(() -> underTest.activate(LICENSE_KEY))
-      .isInstanceOf(HttpException.class)
-      .hasMessageContaining("502");
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("Fail to activate the LicenseSpring license. SonarQube Server returned code [502]: LicenseSpring is not reachable")
+      .hasCauseInstanceOf(HttpException.class);
   }
 
   @Test

@@ -21,12 +21,14 @@ package com.sonar.orchestrator.licenses;
 
 import com.eclipsesource.json.Json;
 import com.sonar.orchestrator.container.Server;
+import com.sonar.orchestrator.http.HttpException;
 import com.sonar.orchestrator.http.HttpMethod;
 import com.sonar.orchestrator.util.Version;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import static com.sonar.orchestrator.util.Preconditions.checkState;
+import static java.lang.String.format;
 
 /**
  * Activates and releases LicenseSpring licenses through the entitlements web services of SonarQube Server.
@@ -52,11 +54,17 @@ public class LicenseSpringActivator {
     checkState(version.isGreaterThanOrEquals(2025, 4),
       "LicenseSpring licenses require SonarQube Server 2025.4 or later. Got %s.", version);
     String body = Json.object().add("licenseKey", licenseKey).toString();
-    server.newHttpCall(ONLINE_ACTIVATION_PATH)
-      .setMethod(HttpMethod.POST)
-      .setAdminCredentials()
-      .setBody(body, "application/json")
-      .execute();
+    try {
+      server.newHttpCall(ONLINE_ACTIVATION_PATH)
+        .setMethod(HttpMethod.POST)
+        .setAdminCredentials()
+        .setBody(body, "application/json")
+        .execute();
+    } catch (HttpException e) {
+      // the reason of the rejection, for example an unknown key or an unreachable LicenseSpring API, is only in the body
+      throw new IllegalStateException(format("Fail to activate the LicenseSpring license. SonarQube Server returned code [%d]: %s",
+        e.getCode(), e.getBody()), e);
+    }
   }
 
   /**
