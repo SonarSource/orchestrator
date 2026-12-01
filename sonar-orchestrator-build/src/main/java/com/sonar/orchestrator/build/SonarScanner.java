@@ -40,7 +40,7 @@ import static java.util.Objects.requireNonNull;
  */
 public class SonarScanner extends Build<SonarScanner> {
 
-  public static final String DEFAULT_SCANNER_VERSION = "7.0.2.4839";
+  public static final String DEFAULT_SCANNER_VERSION = "8.5.0.16571";
   public static final String PROP_KEY_SOURCE_ENCODING = "sonar.sourceEncoding";
 
   private Version scannerVersion = Version.create(DEFAULT_SCANNER_VERSION);
