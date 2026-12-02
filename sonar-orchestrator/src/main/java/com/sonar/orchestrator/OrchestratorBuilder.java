@@ -269,7 +269,7 @@ public abstract class OrchestratorBuilder<BUILDER extends OrchestratorBuilder<BU
 
   /**
    * Activates a LicenseSpring license at startup, which is required by features such as Sonar Vortex, Remediation Agent
-   * or Hunter Agent. Requires SonarQube Server 2025.4 or later, reaching the LicenseSpring API.
+   * or Hunter Agent. Requires SonarQube Server 2026.5 or later, reaching the LicenseSpring API.
    * <p>
    * The license key is defined by the property {@code orchestrator.licensespring.licenseKey} or the env variable
    * {@code LICENSESPRING_LICENSE_KEY}. The LicenseSpring tenant used by SonarQube Server can be selected with the properties

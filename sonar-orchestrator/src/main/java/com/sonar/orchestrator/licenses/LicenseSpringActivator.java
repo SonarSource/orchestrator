@@ -49,10 +49,19 @@ public class LicenseSpringActivator {
     this.server = server;
   }
 
-  public void activate(String licenseKey) {
+  /**
+   * Fails if the server does not support LicenseSpring licenses. Nothing is sent to the server.
+   * It is part of {@link #activate(String)}, and can be called first by a caller that needs to know
+   * whether a request, and so a possible activation, has been made.
+   */
+  public void checkSupported() {
     Version version = server.version();
-    checkState(version.isGreaterThanOrEquals(2025, 4),
-      "LicenseSpring licenses require SonarQube Server 2025.4 or later. Got %s.", version);
+    checkState(version.isGreaterThanOrEquals(2026, 5),
+      "LicenseSpring licenses require SonarQube Server 2026.5 or later. Got %s.", version);
+  }
+
+  public void activate(String licenseKey) {
+    checkSupported();
     String body = Json.object().add("licenseKey", licenseKey).toString();
     try {
       server.newHttpCall(ONLINE_ACTIVATION_PATH)
