@@ -165,8 +165,10 @@ public class Orchestrator {
    * @since 6.4
    */
   public void activateLicenseSpringLicense() {
-    new LicenseSpringActivator(server).activate(licenses.getLicenseSpringKey());
+    // Set before the call: the server may have activated the license even if the call fails, for example on a read timeout.
+    // Releasing an activation that does not exist is harmless.
     licenseSpringLicenseActivated.set(true);
+    new LicenseSpringActivator(server).activate(licenses.getLicenseSpringKey());
   }
 
   /**
@@ -177,8 +179,10 @@ public class Orchestrator {
    * @since 3.15
    */
   public void clearLicense() {
-    if (licenseSpringLicenseActivated.getAndSet(false)) {
+    if (licenseSpringLicenseActivated.get()) {
       new LicenseSpringActivator(server).deactivate();
+      // cleared only once released, so that stop() and the JVM shutdown still try if the deletion failed
+      licenseSpringLicenseActivated.set(false);
     } else {
       configureLicense(null);
     }
