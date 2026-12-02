@@ -124,6 +124,20 @@ public class ServerProcessImplTest {
   }
 
   @Test
+  public void stop_unregisters_the_jvm_shutdown_hook() throws Exception {
+    prepareValidCommand("com.sonar.orchestrator.echo.SonarQubeEmulator");
+    Files.deleteIfExists(new File("../echo/target/temp/sharedmemory").toPath());
+    underTest.start();
+    Thread hook = underTest.shutdownHook();
+
+    underTest.stop();
+
+    assertThat(underTest.shutdownHook()).isNull();
+    // a hook that is not registered anymore can not be removed again
+    assertThat(Runtime.getRuntime().removeShutdownHook(hook)).isFalse();
+  }
+
+  @Test
   public void can_not_start_twice() throws Exception {
     prepareValidCommand("com.sonar.orchestrator.echo.SonarQubeEmulator");
     underTest.start();

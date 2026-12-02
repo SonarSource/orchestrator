@@ -145,6 +145,8 @@ public class ServerProcessImpl implements ServerProcess {
   @Override
   public void stop() {
     if (!isProcessAlive()) {
+      // the process may have died on its own, the hook is of no use anymore
+      removeShutdownHook();
       return;
     }
     try {
@@ -210,7 +212,25 @@ public class ServerProcessImpl implements ServerProcess {
   private void cleanState() {
     processResultHandler = null;
     executor = null;
+    removeShutdownHook();
+  }
+
+  /**
+   * Without this, each restart would leave one more hook registered, and the hooks of a JVM run concurrently:
+   * a stale one could stop the server while the action of another is still using it.
+   */
+  private void removeShutdownHook() {
+    Thread hook = shutdownHook;
     shutdownHook = null;
+    if (hook == null) {
+      return;
+    }
+    try {
+      Runtime.getRuntime().removeShutdownHook(hook);
+    } catch (IllegalStateException e) {
+      // the JVM is already shutting down, which is where the hook is running from
+      LOGGER.debug("Shutdown hook not removed, JVM is shutting down", e);
+    }
   }
 
   static Map<String, String> freshEnv(Map<String, String> additionalEnv) {
