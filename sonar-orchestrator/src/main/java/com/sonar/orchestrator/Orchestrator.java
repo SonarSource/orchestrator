@@ -165,10 +165,13 @@ public class Orchestrator {
    * @since 6.4
    */
   public void activateLicenseSpringLicense() {
-    // Set before the call: the server may have activated the license even if the call fails, for example on a read timeout.
+    LicenseSpringActivator activator = new LicenseSpringActivator(server);
+    // fails before anything is sent, so there is nothing to release
+    activator.checkSupported();
+    // Set before the request: the server may have activated the license even if the call fails, for example on a read timeout.
     // Releasing an activation that does not exist is harmless.
     licenseSpringLicenseActivated.set(true);
-    new LicenseSpringActivator(server).activate(licenses.getLicenseSpringKey());
+    activator.activate(licenses.getLicenseSpringKey());
   }
 
   /**

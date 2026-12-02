@@ -50,7 +50,7 @@ public class LicenseSpringActivatorTest {
 
   @Before
   public void setUp() {
-    when(server.version()).thenReturn(Version.create("2025.4.0.10000"));
+    when(server.version()).thenReturn(Version.create("2026.5.0.10000"));
     when(server.newHttpCall(anyString()))
       .thenAnswer(invocation -> HttpClientFactory.create().newCall(sonarQube.getServer().url(invocation.getArgument(0, String.class))));
   }
@@ -80,12 +80,29 @@ public class LicenseSpringActivatorTest {
   }
 
   @Test
-  public void activate_fails_if_server_is_older_than_2025_4() {
-    when(server.version()).thenReturn(Version.create("2025.3.1.10000"));
+  public void activate_fails_if_server_is_older_than_2026_5() {
+    when(server.version()).thenReturn(Version.create("2026.4.0.10000"));
 
     assertThatThrownBy(() -> underTest.activate(LICENSE_KEY))
       .isInstanceOf(IllegalStateException.class)
-      .hasMessage("LicenseSpring licenses require SonarQube Server 2025.4 or later. Got 2025.3.1.10000.");
+      .hasMessage("LicenseSpring licenses require SonarQube Server 2026.5 or later. Got 2026.4.0.10000.");
+    assertThat(sonarQube.getServer().getRequestCount()).isZero();
+  }
+
+  @Test
+  public void checkSupported_fails_without_request_if_server_is_older_than_2026_5() {
+    when(server.version()).thenReturn(Version.create("2026.4.0.10000"));
+
+    assertThatThrownBy(underTest::checkSupported)
+      .isInstanceOf(IllegalStateException.class)
+      .hasMessage("LicenseSpring licenses require SonarQube Server 2026.5 or later. Got 2026.4.0.10000.");
+    assertThat(sonarQube.getServer().getRequestCount()).isZero();
+  }
+
+  @Test
+  public void checkSupported_passes_if_server_is_2026_5_or_later() {
+    underTest.checkSupported();
+
     assertThat(sonarQube.getServer().getRequestCount()).isZero();
   }
 

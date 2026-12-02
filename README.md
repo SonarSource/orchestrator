@@ -80,7 +80,7 @@ class MyTests {
 `activateLicense()` installs a SonarSource development license fetched from GitHub (requires `github.token`).
 
 `activateLicenseSpringLicense()` activates online a LicenseSpring license, which is required by features such as
-Sonar Vortex, Remediation Agent or Hunter Agent (SonarQube Server 2025.4+). The server must reach the LicenseSpring API.
+Sonar Vortex, Remediation Agent or Hunter Agent (SonarQube Server 2026.5+). The server must reach the LicenseSpring API.
 The license is deleted when the orchestrator stops, so that its LicenseSpring activation is released. See the
 `orchestrator.licensespring.*` properties in [Configuration](#configuration).
 
@@ -124,7 +124,7 @@ The test environment is configured in the file `~/.sonar/orchestrator/orchestrat
     #github.token=xxx
 
     # LicenseSpring license key (XXXX-XXXX-XXXX-XXXX) activated by OrchestratorBuilder#activateLicenseSpringLicense().
-    # Required by features such as Sonar Vortex, Remediation Agent or Hunter Agent (SonarQube Server 2025.4+).
+    # Required by features such as Sonar Vortex, Remediation Agent or Hunter Agent (SonarQube Server 2026.5+).
     # This property can be replaced by the environment variable LICENSESPRING_LICENSE_KEY.
     #orchestrator.licensespring.licenseKey=xxx
 
