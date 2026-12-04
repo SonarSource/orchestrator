@@ -7,7 +7,7 @@
 </p>
 
 [![Build Status](https://github.com/SonarSource/orchestrator/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/SonarSource/orchestrator/actions/workflows/build.yml?query=branch%3Amaster)
-[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=org.sonarsource.orchestrator%3Aorchestrator-parent&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=org.sonarsource.orchestrator%3Aorchestrator-parent)
+[![Quality gate status](https://sonarcloud.io/api/project_badges/measure?project=org.sonarsource.orchestrator%3Aorchestrator-parent&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=org.sonarsource.orchestrator%3Aorchestrator-parent) [![AI Code Assurance](https://sonarcloud.io/api/project_badges/ai_code_assurance?project=org.sonarsource.orchestrator%3Aorchestrator-parent)](https://sonarcloud.io/summary/new_code?id=org.sonarsource.orchestrator%3Aorchestrator-parent)
 
 <!-- sonar-marketing:start -->
 <!-- Marketing maintains this section. For wording changes, consult the relevant Product Marketing Manager (PMM). Repository maintainers review accuracy and merge changes. -->
