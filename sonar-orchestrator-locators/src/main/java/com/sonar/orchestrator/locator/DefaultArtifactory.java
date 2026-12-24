@@ -79,7 +79,7 @@ public class DefaultArtifactory extends Artifactory {
       .addPathSegments("api/search/versions")
       .addQueryParameter("g", location.getGroupId())
       .addQueryParameter("a", location.getArtifactId())
-      // remote=1 is required for Edge (repox-internal): sonarsource-releases/builds are virtuals of
+      // remote=1 is required for Edge (repox.sonar.build / repox.dev.sonar.build): sonarsource-releases/builds are virtuals of
       // Smart Remotes, and Artifactory skips remotes when remote=0 (returns 404 "Unable to find
       // artifact versions"). SaaS still works with remote=1 because locals are always searched.
       .addQueryParameter("remote", "1")
