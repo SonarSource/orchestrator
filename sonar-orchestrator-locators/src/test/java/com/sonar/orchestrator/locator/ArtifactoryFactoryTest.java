@@ -20,18 +20,31 @@
 package com.sonar.orchestrator.locator;
 
 import com.sonar.orchestrator.config.Configuration;
+import com.sonar.orchestrator.http.HttpCall;
+import com.sonar.orchestrator.http.HttpClient;
+import com.sonar.orchestrator.http.HttpClientFactory;
+import com.sonar.orchestrator.http.HttpResponse;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.stream.Stream;
 import javax.annotation.Nullable;
+import okhttp3.HttpUrl;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.MockedStatic;
 
 import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
 
 class ArtifactoryFactoryTest {
 
@@ -59,27 +72,36 @@ class ArtifactoryFactoryTest {
   @ValueSource(strings = {
     "https://repox.jfrog.io",
     "https://repox-internal.dev.sonar.build",
+    "https://repox-internal.dev.sonar.build/artifactory",
     "https://repox-internal.sonar.build",
     "https://repox-internal.sonar.build/artifactory",
     "https://repox.sonar.build",
     "https://repox.sonar.build/artifactory",
-    "https://REPOX-INTERNAL.SONAR.BUILD:443/artifactory"
+    "https://repox.dev.sonar.build",
+    "https://repox.dev.sonar.build/artifactory",
+    "https://REPOX-INTERNAL.SONAR.BUILD:443/artifactory",
+    "https://REPOX-INTERNAL.DEV.SONAR.BUILD:443/artifactory",
+    "https://REPOX.SONAR.BUILD:443/artifactory",
+    "https://REPOX.DEV.SONAR.BUILD:443/artifactory"
   })
   void authenticated_hosts_preserve_credentials(String url) {
-    Artifactory result = ArtifactoryFactory.createArtifactory(getConfiguration(url, API_KEY, ACCESS_TOKEN));
+    try (MockedStatic<HttpClientFactory> clients = mockStatic(HttpClientFactory.class)) {
+      Artifactory result = ArtifactoryFactory.createArtifactory(getConfiguration(url, API_KEY, ACCESS_TOKEN));
 
-    assertThat(result).isInstanceOf(DefaultArtifactory.class);
-    assertThat(result.getBaseUrl()).isEqualTo(url);
-    assertThat(result.getAccessToken()).isEqualTo(ACCESS_TOKEN);
-    assertThat(result.getApiKey()).isEqualTo(API_KEY);
+      assertThat(result).isInstanceOf(DefaultArtifactory.class);
+      assertThat(result.getBaseUrl()).isEqualTo(url);
+      assertThat(result.getAccessToken()).isEqualTo(ACCESS_TOKEN);
+      assertThat(result.getApiKey()).isEqualTo(API_KEY);
+      clients.verifyNoInteractions();
+    }
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"orchestrator.artifactory.accessToken", "ARTIFACTORY_ACCESS_TOKEN"})
-  void production_edge_uses_configured_access_token(String tokenKey) {
+  @MethodSource("edgeHostsAndTokenKeys")
+  void edge_uses_configured_access_token(String url, String tokenKey) {
     Configuration configuration = Configuration.builder()
       .setProperty("orchestrator.home", homeDir)
-      .setProperty("orchestrator.artifactory.url", "https://repox-internal.sonar.build")
+      .setProperty("orchestrator.artifactory.url", url)
       .setProperty(tokenKey, ACCESS_TOKEN)
       .build();
 
@@ -99,6 +121,10 @@ class ArtifactoryFactoryTest {
     "https://prefix-repox-internal.sonar.build/artifactory",
     "https://repox.sonar.build.example.com/artifactory",
     "https://prefix-repox.sonar.build/artifactory",
+    "https://repox.dev.sonar.build.example.com/artifactory",
+    "https://prefix-repox.dev.sonar.build/artifactory",
+    "https://repox.dev.sonar.build@example.com/artifactory",
+    "https://example.com/repox.dev.sonar.build",
     "https://repox-internal.sonar.build@example.com/artifactory",
     "https://example.com/repox-internal.sonar.build"
   })
@@ -108,6 +134,49 @@ class ArtifactoryFactoryTest {
     assertThat(result).isInstanceOf(MavenArtifactory.class);
     assertThat(result.getAccessToken()).isNull();
     assertThat(result.getApiKey()).isNull();
+  }
+
+  @ParameterizedTest
+  @MethodSource("edgeHostsAndVersionAliases")
+  void edge_version_search_uses_only_configured_host_and_includes_remotes(String baseUrl, String alias, String repository) {
+    HttpClient client = mock(HttpClient.class);
+    HttpCall call = mock(HttpCall.class);
+    HttpResponse response = mock(HttpResponse.class);
+    when(client.newCall(any(HttpUrl.class))).thenReturn(call);
+    when(call.execute()).thenReturn(response);
+    when(response.getBodyAsString()).thenReturn("{\"results\":[{\"version\":\"1.2\"}]}");
+
+    try (MockedStatic<HttpClientFactory> clients = mockStatic(HttpClientFactory.class)) {
+      clients.when(HttpClientFactory::create).thenReturn(client);
+      Artifactory result = ArtifactoryFactory.createArtifactory(getConfiguration(baseUrl, API_KEY, ACCESS_TOKEN));
+      clients.verifyNoInteractions();
+
+      assertThat(result.resolveVersion(MavenLocation.of("org.example", "plugin", alias))).hasValue("1.2");
+
+      ArgumentCaptor<HttpUrl> request = ArgumentCaptor.forClass(HttpUrl.class);
+      verify(client).newCall(request.capture());
+      assertThat(request.getValue()).hasToString(baseUrl
+        + "/api/search/versions?g=org.example&a=plugin&remote=1&repos=" + repository + "&v=*");
+      verify(call).setHeader("Authorization", "Bearer " + ACCESS_TOKEN);
+      clients.verify(HttpClientFactory::create);
+      verifyNoMoreInteractions(client);
+    }
+  }
+
+  private static Stream<String> edgeHosts() {
+    return Stream.of("https://repox-internal.sonar.build/artifactory", "https://repox-internal.dev.sonar.build/artifactory",
+      "https://repox.sonar.build/artifactory", "https://repox.dev.sonar.build/artifactory");
+  }
+
+  private static Stream<Arguments> edgeHostsAndTokenKeys() {
+    return edgeHosts().flatMap(url -> Stream.of("orchestrator.artifactory.accessToken", "ARTIFACTORY_ACCESS_TOKEN")
+      .map(tokenKey -> Arguments.of(url, tokenKey)));
+  }
+
+  private static Stream<Arguments> edgeHostsAndVersionAliases() {
+    return edgeHosts().flatMap(url -> Stream.of(
+      Arguments.of(url, "LATEST_RELEASE", "sonarsource-releases"),
+      Arguments.of(url, "DEV", "sonarsource-builds")));
   }
 
   private Configuration getConfiguration(String url, String apiKey, String accessToken) {

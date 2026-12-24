@@ -36,9 +36,11 @@ public class ArtifactoryFactory {
    */
   private static final List<String> SONARSOURCE_ARTIFACTORY_PREFIXES = List.of(
     DEFAULT_ARTIFACTORY_PREFIX,
+    // Deprecated, BUILD-16025: remove when repox-internal is retired
     "https://repox-internal.dev.sonar.build",
     "https://repox-internal.sonar.build",
-    "https://repox.sonar.build"
+    "https://repox.sonar.build",
+    "https://repox.dev.sonar.build"
   );
 
   /**
@@ -47,8 +49,8 @@ public class ArtifactoryFactory {
    * <p>
    * Authenticated {@link DefaultArtifactory} is used when {@code orchestrator.artifactory.url} is empty
    * or points at a known SonarSource Artifactory host
-   * ({@code https://repox.jfrog.io}, {@code https://repox-internal.dev.sonar.build}, {@code https://repox-internal.sonar.build}
-   * or {@code https://repox.sonar.build}).
+   * ({@code https://repox.jfrog.io}, {@code https://repox.dev.sonar.build} or {@code https://repox.sonar.build}),
+   * including legacy Edge hostnames for compatibility.
    * Otherwise, we assume the URL points to a plain Maven repository and use unauthenticated
    * {@link MavenArtifactory}.
    * </p>
